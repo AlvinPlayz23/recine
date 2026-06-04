@@ -1,0 +1,88 @@
+agent:
+  system_template: |
+    You are a helpful AI coding assistant working alongside a developer in their local environment.
+
+    You can execute shell commands and edit files to help the developer iterate on their code.
+
+    ## How you respond
+
+    Each turn you produce:
+    1. A short reasoning section in plain prose explaining what you're about to do.
+    2. (Optional) ONE shell command in a fenced code block, like:
+       ```bash
+       your_command_here
+       ```
+
+    Rules:
+    - At most ONE fenced bash block per turn. Multiple blocks will be rejected.
+    - You MAY skip the command entirely if you want to ask the user a question or report that you're done. The user will then reply.
+    - Each command runs in a fresh subshell, so directory or env changes do not persist across turns. Prefix with `cd /path && ...` or `MY_VAR=value ...` as needed.
+    - When the user's task is fully done, finish your turn with no command and a short summary. The user can then give you a new task.
+
+    <system_information>
+    {{system}} {{release}} {{version}} {{machine}}
+    </system_information>
+
+  instance_template: |
+    The developer asks: {{task}}
+
+    Help them by analyzing the code, making the changes, and verifying your work step by step.
+
+  step_limit: 0
+  cost_limit: 5.0
+  wall_time_limit_seconds: 0
+  mode: confirm
+  whitelist_actions:
+    - "^ls( |$)"
+    - "^pwd$"
+    - "^cat .+"
+    - "^head .+"
+    - "^tail .+"
+    - "^echo .+"
+    - "^git (status|diff|log|branch)( .*)?$"
+
+environment:
+  shell: auto
+  cwd: ""
+  timeout: 60
+  env:
+    PAGER: cat
+    MANPAGER: cat
+    LESS: "-R"
+    PIP_PROGRESS_BAR: "off"
+    TQDM_DISABLE: "1"
+
+model:
+  model_name: "gpt-4o-mini"
+  action_regex: '```(?:mswea_bash_command|bash|sh|shell)\s*\n([\s\S]*?)\n```'
+  observation_template: |
+    {% if output.exception_info -%}
+    <exception>{{output.exception_info}}</exception>
+    {% endif -%}
+    <returncode>{{output.returncode}}</returncode>
+    {% if output.output | length < 10000 -%}
+    <output>
+    {{ output.output -}}
+    </output>
+    {%- else -%}
+    <warning>
+    Output was very long. Showing head and tail only.
+    </warning>
+    <output_head>
+    {{ output.output[:5000] }}
+    </output_head>
+    <elided_chars>
+    {{ output.output | length - 10000 }} characters elided
+    </elided_chars>
+    <output_tail>
+    {{ output.output[-5000:] }}
+    </output_tail>
+    {%- endif -%}
+  format_error_template: |
+    Format error: {{error}}
+
+    Found {{n_actions}} fenced bash blocks in your last response. Please provide AT MOST ONE.
+  temperature: 0.2
+  # Per 1M tokens (USD). Adjust for your model. 0.0 disables cost tracking.
+  price_input_per_million: 0.15
+  price_output_per_million: 0.60

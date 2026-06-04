@@ -1,0 +1,11 @@
+[toolchain]
+# Pinned to MSVC. The local MinGW (`x86_64-pc-windows-gnu`) toolchain on this
+# machine has a broken linker pipeline (silent exit-1 on trivial programs),
+# so we explicitly target MSVC to avoid surprises across machines.
+#
+# Note: the dep graph is still configured to use `rustls` with the pure-Rust
+# `ring` crypto provider (see Cargo.toml) instead of `aws-lc-rs`. This keeps
+# the build hermetic — no CMake, no C toolchain required — and means the
+# project will also build cleanly under GNU once that toolchain is fixed.
+channel = "stable-x86_64-pc-windows-msvc"
+components = ["rustfmt", "clippy"]
